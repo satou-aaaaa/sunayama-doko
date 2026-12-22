@@ -276,8 +276,17 @@
     return [...e, ...n, ...h].map((id, i) => `${id}|${date}:d${i}`);
   }
   // 上級の3問（むずかしいだけ・今日の5問のむずかしいとは別の種類）
+  // 上級は前の日の上級に出た種類をなるべく避ける（2026-12-24 以降の日だけ。それより前の日は今までどおり＝過去の問題を変えない）
+  const HARD_FRESH_FROM = "2026-12-24", _hardMemo = {};
+  const prevDay = (date) => new Date(Date.parse(date + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
+  const hardKinds = (date) => (_hardMemo[date] = _hardMemo[date] || hardTags(date).map((t) => t.split("|")[0]));
+  function pickFresh(R, cand, n, date) {
+    if (date < HARD_FRESH_FROM) return pickN(R, cand, n);
+    const prev = new Set(hardKinds(prevDay(date))), fresh = cand.filter((x) => !prev.has(x)), stale = cand.filter((x) => prev.has(x));
+    return fresh.length >= n ? pickN(R, fresh, n) : [...pickN(R, fresh, fresh.length), ...pickN(R, stale, n - fresh.length)];
+  }
   function hardTags(date) {
-    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2, date).filter((x) => x !== dh), 3);
+    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickFresh(R, kindsOf(2, date).filter((x) => x !== dh), 3, date);
     return h.map((id, i) => `${id}|${date}:h${i}`);
   }
   // 今日の砂山のお題（だれでも同じ）
