@@ -123,6 +123,22 @@ const num10 = (s) => Math.round(parseFloat(String(s).replace("−", "-")) * 10);
   const P0 = G.make(G.dailyTags("2026-11-27")[0]);
   check("第1回（2026-11-27）の1問目と砂山のお題が作ったときのまま（並べ替え・削除で過去の日の問題を変えない）", `${P0.kind}:${P0.v}:${G.themeOf("2026-11-27")}` === PIN, `${P0.kind}:${P0.v}:${G.themeOf("2026-11-27")}`);
 }
+{
+  // 上級は前の日の上級に出た種類をなるべく避ける（2026-12-24 以降）。それより前の日は今までどおり（過去の問題を変えない）
+  const OLD = {"2026-11-27":["zero-min|2026-11-27:h0","just-q|2026-11-27:h1","line-on|2026-11-27:h2"],"2026-12-10":["gap30|2026-12-10:h0","just-q|2026-12-10:h1","zero-max|2026-12-10:h2"],"2026-12-23":["just-q|2026-12-23:h0","just-h|2026-12-23:h1","zero-max|2026-12-23:h2"]};
+  const oldOk = Object.entries(OLD).every(([d, l]) => JSON.stringify(G.hardTags(d)) === JSON.stringify(l));
+  check("上級：2026-12-24 より前の日は今までと同じ（過去の日の上級を変えない）", oldOk);
+  const kd = (t) => t.split("|")[0], bad = []; let tot = 0, rep = 0;
+  for (let i = 0; i < 365 * 3; i++) {
+    const d = new Date(Date.parse("2026-12-24") + i * 864e5).toISOString().slice(0, 10), p = new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10);
+    const hk = G.hardTags(d).map(kd), pk = new Set(G.hardTags(p).map(kd)), dh = G.dailyTags(d)[4].split("|")[0];
+    const cand = G.kindsOf(2, d).filter((x) => x !== dh), fresh = cand.filter((x) => !pk.has(x)).length, r = hk.filter((k) => pk.has(k)).length;
+    tot += 3; rep += r;
+    if (r !== Math.max(0, 3 - fresh)) bad.push(d + " 前の日と同じ " + r + "（避けられる種類 " + fresh + "）");
+  }
+  check("上級：前の日の上級に出ていない種類があるかぎり、それを先に選ぶ（3年分）", bad.length === 0, bad.slice(0, 3).join(",") + " 同じ割合 " + Math.round((rep / tot) * 100) + "%");
+  { let far = true; try { far = G.hardTags("2100-01-01").length === 3 && G.hardTags("2045-12-31").length === 3; } catch { far = false; } check("上級：遠い日（2045・2100年）でも作れる（前の日へたどる所で呼び出しが深くなりすぎない）", far); }
+}
 // ---- 2. ファイルの中身 ----
 const html = readFileSync(path.join(root, "index.html"), "utf8"), gen = readFileSync(path.join(root, "data.js"), "utf8"), readme = readFileSync(path.join(root, "README.md"), "utf8");
 // ひな形の写し（<!-- 名前:begin〜end -->）はゲームの言葉ではないので外し、Core.kofi・Core.KOFI は写す前の形にもどして見る（shared-workflows の sync-template が足した）
