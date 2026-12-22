@@ -31,6 +31,14 @@
   // part:pickN:begin（shared-workflows の template/parts/data/pickN.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function pickN(R, a, n) { return shuffle(R, a).slice(0, n); }
   // part:pickN:end
+  // part:freshTag:begin（shared-workflows の template/parts/data/freshTag.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function freshTag(tag, from) { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= from; }
+  // part:freshTag:end
+  // 選び肢の字の長さで答えが分かってしまうのを避ける（「どちらでもない」だけが長かった）。2026-12-24 以降の日と練習だけ、天気予報の言葉と冬の呼び名の選び肢を7字にそろえる。過去の日の問題は変えない
+  let FRESH = false;
+  const PAD = { "一時 雨": "一時 雨になる", "時々 雨": "時々 雨になる", "真冬日": "真冬日と言える", "冬日": "冬日と言える" };
+  const unpad = (x) => String(x).replace(/になる$|と言える$/, "");
+  const padOf = (x) => (Object.prototype.hasOwnProperty.call(PAD, x) ? PAD[x] : x);
 
   // ---- 1. 砂山（正解の無い問い）----
   // seq：大きく減らすときの数（多い順）。1粒ずつの段は、はじめて「砂山」でなくなった所の前後で入る（index.html）
@@ -265,6 +273,8 @@
     if (!k) return null;
     const p = k.make(rng(seedOf(tag)), k.lv);
     if (!p) return null;
+    FRESH = freshTag(tag, "2026-12-24");
+    if (FRESH && Array.isArray(p.opts)) { p.opts = p.opts.map(padOf); p.ans = padOf(p.ans); }
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, src: k.src.map((s) => SRC[s]), ...p };
   }
   // 同じ問題かを見分ける鍵（種類・言い方・選び肢の組・2段目）

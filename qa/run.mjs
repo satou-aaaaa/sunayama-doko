@@ -13,6 +13,8 @@ import { checkSwStall } from "./sw-check.mjs";
 import { checkDepth } from "./depth-check.mjs";
 import { checkCore } from "./core-check.mjs";
 
+// 2026-12-24 以降の日と練習は、天気予報の言葉・冬の呼び名の選び肢を同じ長さにそろえて「になる」「と言える」を付ける（正解だけ長い、をなくす）。測り直した答えとくらべるときは外す
+const unpad = (x) => String(x).replace(/になる$|と言える$/, "");
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const results = [];
 const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail: String(detail).slice(0, 400) });
@@ -53,24 +55,24 @@ const num10 = (s) => Math.round(parseFloat(String(s).replace("−", "-")) * 10);
       if (P.type === "toki") {
         const t = TB.toki(P.facts);
         if (!t) why.push("資料の決め方で答えが決まらない形");
-        else { if (P.ans !== t[0]) why.push("答えが資料の決め方とちがう"); if (P.grp !== t[1]) why.push("2段目（決め手）が資料の決め方とちがう"); }
+        else { if (unpad(P.ans) !== t[0]) why.push("答えが資料の決め方とちがう"); if (P.grp !== t[1]) why.push("2段目（決め手）が資料の決め方とちがう"); }
         if (P.src[0][1] !== "https://www.jma.go.jp/jma/kishou/know/yougo_hp/toki.html") why.push("出典が時に関する用語でない");
         const shown = [...P.q.split("雨は")[1].matchAll(/(\d+)時(?:(30)分)?〜(\d+)時(?:(30)分)?/g)].map((m) => [(+m[1] - P.facts.S) * 2 + (m[2] ? 1 : 0), (+m[3] - P.facts.S) * 2 + (m[4] ? 1 : 0)]);
         if (JSON.stringify(shown) !== JSON.stringify(P.facts.segs.map(([a, l]) => [a, a + l]))) why.push("問いの文の時刻が図とちがう");
         if (/半分より長/.test(k.look) && !(P.facts.total > P.facts.P)) why.push("ヒントは半分より長いのに、雨が半分以下"); // 期間 P 時間の半分＝P こま（CodeRabbit sunayama-doko#1）
       } else if (/暑い/.test(P.ask)) {
         const x = num10(P.q.match(/最高気温は (−?[\d.]+)度/)[1]);
-        if (x !== P.facts.hi || P.ans !== TB.hot(x)) why.push("答えが資料の決め方とちがう");
+        if (x !== P.facts.hi || unpad(P.ans) !== TB.hot(x)) why.push("答えが資料の決め方とちがう");
         const y = num10(P.ask2.match(/(−?[\d.]+)度/)[1]);
         if (KEYOF[TB.hot(y)] !== P.grp) why.push("2段目（ずらすと）が資料の決め方とちがう");
         if (P.src[0][1] !== "https://www.jma.go.jp/jma/kishou/know/yougo_hp/kion.html") why.push("出典が気温に関する用語でない");
       } else {
         const m = P.q.match(/最低気温は (−?[\d.]+)度、最高気温は (−?[\d.]+)度/), lo = num10(m[1]), hi = num10(m[2]);
-        if (lo > hi || P.ans !== TB.cold(lo, hi)) why.push("答えが資料の決め方とちがう");
+        if (lo > hi || unpad(P.ans) !== TB.cold(lo, hi)) why.push("答えが資料の決め方とちがう");
         const w = P.ask2.match(/(最低|最高)気温だけ (−?[\d.]+)度/), v = num10(w[2]), lo2 = w[1] === "最低" ? v : lo, hi2 = w[1] === "最高" ? v : hi;
         if (lo2 > hi2 || KEYOF[TB.cold(lo2, hi2)] !== P.grp || (lo2 === lo && hi2 === hi)) why.push("2段目（ずらすと）が資料の決め方とちがう");
       }
-      if (P.q.includes(P.ans) && P.ans !== "どちらでもない") why.push("問いに答えの名前が出ている");
+      if (P.q.includes(unpad(P.ans)) && P.ans !== "どちらでもない") why.push("問いに答えの名前が出ている");
       if (JSON.stringify(G.make(`${k.id}|qa${s}`)) !== JSON.stringify(P)) why.push("同じ種で同じ問題にならない");
       seen[k.id].add(G.keyOf(P));
       if (why.length && !bad[k.id]) bad[k.id] = why.join("・") + "：" + P.q + " " + P.opts.join(" / ") + " " + P.ask2;
@@ -80,7 +82,7 @@ const num10 = (s) => Math.round(parseFloat(String(s).replace("−", "-")) * 10);
   const total = Object.values(seen).reduce((a, s) => a + s.size, 0), few = G.KINDS.filter((k) => seen[k.id].size < 12).map((k) => `${k.id}:${seen[k.id].size}`);
   check("問題の数：全部で300通り以上・どの種類も12通り以上（好きなだけ遊んでも同じ問題が続かない。game-dev.md F6）", total >= 300 && few.length === 0, `${total}通り ${few.join(",")}`);
   check("問題：種類は21（やさしい7・ふつう7・むずかしい7）", G.KINDS.length === 21 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "7,7,7");
-  const ans = new Set(G.KINDS.flatMap((k) => [...Array(40)].map((_, j) => G.make(`${k.id}|a${j}`).ans)));
+  const ans = new Set(G.KINDS.flatMap((k) => [...Array(40)].map((_, j) => unpad(G.make(`${k.id}|a${j}`).ans))));
   check("答えは一時・時々・どちらでもない・夏日〜酷暑日・呼び名なし・真冬日・冬日が全部出る", ["一時 雨", "時々 雨", "どちらでもない", "夏日", "真夏日", "猛暑日", "酷暑日", "呼び名なし", "真冬日", "冬日"].every((a) => ans.has(a)), [...ans].join());
   const g2 = new Set(G.KINDS.flatMap((k) => [...Array(200)].map((_, j) => G.make(`${k.id}|g${j}`).grp)));
   check("2段目の答えは11とも出る（決め手4・夏の呼び名4・冬の呼び名3）", Object.keys(G.GROUPS).every((g) => g2.has(g)), Object.keys(G.GROUPS).filter((g) => !g2.has(g)).join());
