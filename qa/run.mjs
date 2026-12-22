@@ -137,6 +137,7 @@ const num10 = (s) => Math.round(parseFloat(String(s).replace("−", "-")) * 10);
     if (r !== Math.max(0, 3 - fresh)) bad.push(d + " 前の日と同じ " + r + "（避けられる種類 " + fresh + "）");
   }
   check("上級：前の日の上級に出ていない種類があるかぎり、それを先に選ぶ（3年分）", bad.length === 0, bad.slice(0, 3).join(",") + " 同じ割合 " + Math.round((rep / tot) * 100) + "%");
+  { let far = true; try { far = G.hardTags("2100-01-01").length === 3 && G.hardTags("2045-12-31").length === 3; } catch { far = false; } check("上級：遠い日（2045・2100年）でも作れる（前の日へたどる所で呼び出しが深くなりすぎない）", far); }
 }
 // ---- 2. ファイルの中身 ----
 const html = readFileSync(path.join(root, "index.html"), "utf8"), gen = readFileSync(path.join(root, "data.js"), "utf8"), readme = readFileSync(path.join(root, "README.md"), "utf8");

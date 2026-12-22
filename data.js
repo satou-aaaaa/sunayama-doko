@@ -279,7 +279,15 @@
   // 上級は前の日の上級に出た種類をなるべく避ける（2026-12-24 以降の日だけ。それより前の日は今までどおり＝過去の問題を変えない）
   const HARD_FRESH_FROM = "2026-12-24", _hardMemo = {};
   const prevDay = (date) => new Date(Date.parse(date + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
-  const hardKinds = (date) => (_hardMemo[date] = _hardMemo[date] || hardTags(date).map((t) => t.split("|")[0]));
+  // 前の日へたどるのは繰り返しで行う（再帰だと遠い日で呼び出しが深くなりすぎる）。たどった日は覚えておく
+  function hardKinds(date) {
+    const kd = (t) => t.split("|")[0], todo = [];
+    let d = date;
+    while (!_hardMemo[d] && d >= HARD_FRESH_FROM) { todo.push(d); d = prevDay(d); }
+    if (!_hardMemo[d]) _hardMemo[d] = hardTags(d).map(kd);
+    for (let i = todo.length - 1; i >= 0; i--) _hardMemo[todo[i]] = hardTags(todo[i]).map(kd);
+    return _hardMemo[date];
+  }
   function pickFresh(R, cand, n, date) {
     if (date < HARD_FRESH_FROM) return pickN(R, cand, n);
     const prev = new Set(hardKinds(prevDay(date))), fresh = cand.filter((x) => !prev.has(x)), stale = cand.filter((x) => prev.has(x));
