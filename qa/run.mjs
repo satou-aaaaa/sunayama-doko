@@ -187,6 +187,9 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const errors = [];
 const TODAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+// 0時をまたぐ実行でも、検査の「今日」とページの「今日」がずれないよう、どの context も始めに決めた今日の昼で時計を止める（shared-workflows incidents/2026-12-01-qa-midnight-crossing.md）
+const unpinnedBrowser = Object.create(browser);
+{ const nc = browser.newContext.bind(browser); unpinnedBrowser.newContext = nc; browser.newContext = async (o) => { const c = await nc(o); await c.clock.setFixedTime(new Date(TODAY + "T03:00:00Z")); return c; }; }
 const dayBefore = (n) => new Date(Date.parse(TODAY) - n * 864e5).toISOString().slice(0, 10);
 async function newPage(w = 390, ctx) {
   const c = ctx || await browser.newContext({ viewport: { width: w, height: 800 } });
@@ -369,7 +372,7 @@ try {
   {
     const SHIFT = 10 * 864e5, TODAY = new Date(Date.now() + 9 * 3600e3 + SHIFT).toISOString().slice(0, 10), dayBefore = (n) => new Date(Date.parse(TODAY) - n * 864e5).toISOString().slice(0, 10);
     const cx = await browser.newContext({ viewport: { width: 390, height: 800 } });
-    await cx.addInitScript((sh) => { const o = Date.now; Date.now = () => o() + sh; }, SHIFT);
+    await cx.clock.setFixedTime(new Date(TODAY + "T03:00:00Z")); // 時計をずらした今日の昼に止める（0時をまたいでも検査の今日とずれない）
     const q = await newPage(390, cx);
     await q.evaluate(([d2, d3]) => { localStorage.setItem("sny-v1", JSON.stringify({ v: 1, tut: true, days: { [d2]: { m: [0, 0, 0, 0, 0], k: [] }, [d3]: { m: [1, 0, 0, 2, 0], k: [] } }, hdays: {}, adays: {}, dex: {}, runs: {}, kofi: {}, ach: {}, ebest: 0 })); }, [dayBefore(2), dayBefore(3)]);
     await q.reload(); await q.waitForTimeout(150);
@@ -652,10 +655,10 @@ try {
 // 引き継ぎコード（shared-workflows template/qa/transfer-check.mjs）
 try {
   const sample = { "sny-v1": JSON.stringify({ v: 1, tut: true, days: { "2026-11-13": { m: [0, 1, 0, 0, 2], k: ["natsu", "ichiji", "c-mid", "i-short", "just-q"] } }, hdays: {}, adays: {}, dex: { "natsu": 1, "ichiji": 1, "c-mid": 1, "i-short": 1, "just-q": 1 }, heap: { "2026-11-13": { t: "suna", y: 31, n: 30, b: 1, u: 2, k: "line" } }, runs: {}, kofi: {}, ach: {}, ebest: 7, t: 1 }), "sny-fs": "3", "sny-depth": JSON.stringify({ v: 1, rv: { "mosho|x1": { s: 1, due: "2026-11-20", t: 5 } } }) }; // 復習の記録も引き継ぐかを見る（CodeRabbit menkyo-nenrei#1）
-  await checkTransfer({ browser, url, game: "sunayama-doko", sample, check, open: async (pg) => { await firstClose(pg); } });
+  await checkTransfer({ browser: unpinnedBrowser, url, game: "sunayama-doko", sample, check, open: async (pg) => { await firstClose(pg); } });
 } catch (e) { check("引き継ぎの検査が最後まで動く", false, e.message.split("\n")[0]); }
 // 共通部品 game-core（はじめての案内・感想・遊び方のボタン・不具合の帯。shared-workflows template/qa/core-check.mjs）
-try { await checkCore({ browser, url, check, solve: async (pg) => { await heap(pg); await pg.waitForSelector("#lines"); } }); } catch (e) { check("game-core の検査が最後まで動く", false, e.message.split("\n")[0]); }
+try { await checkCore({ browser: unpinnedBrowser, url, check, solve: async (pg) => { await heap(pg); await pg.waitForSelector("#lines"); } }); } catch (e) { check("game-core の検査が最後まで動く", false, e.message.split("\n")[0]); }
 await browser.close();
 server.close();
 check("画面のエラーが無い", errors.length === 0, errors.slice(0, 3).join(" | "));
